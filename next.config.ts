@@ -14,12 +14,22 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  poweredByHeader: false,
+  // recharts re-exports hundreds of modules; only bundle the ones used.
+  experimental: {
+    optimizePackageImports: ["recharts"],
+  },
   async headers() {
     return [
       {
         source: "/:path*",
         headers: securityHeaders,
+      },
+      {
+        // The bKash QR never changes in place — let browsers and the CDN
+        // keep it for a week instead of re-validating it on every visit.
+        source: "/bkash-qr.png",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
       },
     ];
   },
