@@ -1,25 +1,61 @@
 @import "tailwindcss";
 
+/* =====================================================================
+   BrewHood design system
+   ---------------------------------------------------------------------
+   1. Tokens        – colour, radius, shadow and motion variables
+   2. Page          – body, background pattern, scrolling, selection
+   3. Motion        – shared keyframes, overlays, route/tab transitions
+   4. Controls      – inputs, buttons, cards, tables
+   5. Building blocks used across the pages (bh-*)
+
+   Performance notes: no global "transition everything" rule (it forced a
+   style recalculation on every element for every theme flip) and no
+   `background-attachment: fixed` (it repainted the whole page on scroll).
+   The background pattern lives on two fixed, non-interactive pseudo
+   elements that the compositor can cache.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. Tokens
+   --------------------------------------------------------------------- */
 :root {
-  --background: #f8f2ea;
-  --foreground: #241a12;
-  --brand: #6f4518;
-  --brand-dark: #4a2d0f;
-  --card: #fffefb;
-  --border: #e7dccd;
-  --muted: #8a7563;
-  /* Tells the browser which palette to use for native form controls (the
-     select/option popup, scrollbars, etc.) — without this, an open <select>
-     renders with the OS's default light popup even on a dark page, leaving
-     near-invisible pale text. Kept in sync with the theme below. */
-  color-scheme: light;
-  --brand-soft: color-mix(in srgb, var(--brand) 10%, transparent);
-  --brand-grad: linear-gradient(135deg, #8a5524 0%, #6f4518 55%, #4a2d0f 100%);
-  --surface: #fffdf9;
-  --shadow-sm: 0 1px 2px rgba(58, 36, 16, 0.05), 0 1px 3px rgba(58, 36, 16, 0.04);
-  --shadow-md: 0 4px 12px -2px rgba(58, 36, 16, 0.08), 0 2px 6px -2px rgba(58, 36, 16, 0.05);
-  --shadow-lg: 0 18px 40px -12px rgba(58, 36, 16, 0.22);
+  --background: #f6f4f0;
+  --foreground: #1f1a16;
+  --card: #ffffff;
+  --surface: #fbfaf8;
+  --border: #e7e2da;
+  --muted: #6b625b;
+
+  --brand: #8c4f1c;
+  --brand-dark: #5f3311;
+  --brand-soft: color-mix(in srgb, var(--brand) 9%, transparent);
+  --brand-grad: linear-gradient(135deg, #a8642a 0%, #8c4f1c 55%, #6b3a14 100%);
+
+  --success: #15803d;
+  --danger: #dc2626;
+
+  /* Background pattern + glow */
+  --dot: rgba(70, 45, 20, 0.16);
+  --glow: color-mix(in srgb, var(--brand) 10%, transparent);
+
+  --shadow-sm: 0 1px 2px rgba(40, 24, 10, 0.05), 0 1px 1px rgba(40, 24, 10, 0.03);
+  --shadow-md: 0 6px 16px -6px rgba(40, 24, 10, 0.12), 0 2px 6px -2px rgba(40, 24, 10, 0.06);
+  --shadow-lg: 0 24px 48px -16px rgba(40, 24, 10, 0.24);
   --ring: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent);
+
+  --radius-card: 1rem;
+  --radius-control: 0.7rem;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+
+  /* Tells the browser which palette native controls (select popups,
+     scrollbars, date pickers) should use. Kept in sync with the theme. */
+  color-scheme: light;
 }
 
 @theme inline {
@@ -29,113 +65,136 @@
   --color-card: var(--card);
   --color-border: var(--border);
   --color-muted: var(--muted);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #14100c;
-    --foreground: #f3ece3;
-    --brand: #d79a5e;
-    --brand-dark: #f0b579;
-    --card: #1e1711;
-    --border: #362a1e;
-    --muted: #a6947f;
+  :root:not(.light) {
+    --background: #0e0c0a;
+    --foreground: #f2ece4;
+    --card: #171310;
+    --surface: #1f1a15;
+    --border: #2a241d;
+    --muted: #a39888;
+    --brand: #e2a566;
+    --brand-dark: #f3bf8a;
+    --brand-grad: linear-gradient(135deg, #c98a4d 0%, #a8682f 55%, #8a5222 100%);
+    --success: #4ade80;
+    --danger: #f87171;
+    --dot: rgba(255, 235, 210, 0.11);
+    --glow: color-mix(in srgb, var(--brand) 12%, transparent);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 8px 18px -6px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 24px 52px -14px rgba(0, 0, 0, 0.75);
+    --ring: 0 0 0 3px color-mix(in srgb, var(--brand) 32%, transparent);
     color-scheme: dark;
-    --brand-soft: color-mix(in srgb, var(--brand) 14%, transparent);
-    --brand-grad: linear-gradient(135deg, #b9763a 0%, #9a5f2b 55%, #7e4d20 100%);
-    --surface: #2a2017;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --shadow-md: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 20px 44px -12px rgba(0, 0, 0, 0.7);
-    --ring: 0 0 0 3px color-mix(in srgb, var(--brand) 30%, transparent);
   }
 }
 
-/* Explicit theme classes set by the theme toggle (persisted in
-   localStorage). These have higher specificity than plain :root and the
-   prefers-color-scheme media query above, so a manual choice always wins
-   over the system default. */
-:root.light {
-  --background: #f8f2ea;
-  --foreground: #241a12;
-  --brand: #6f4518;
-  --brand-dark: #4a2d0f;
-  --card: #fffefb;
-  --border: #e7dccd;
-  --muted: #8a7563;
-  color-scheme: light;
-  --brand-soft: color-mix(in srgb, var(--brand) 10%, transparent);
-  --brand-grad: linear-gradient(135deg, #8a5524 0%, #6f4518 55%, #4a2d0f 100%);
-  --surface: #fffdf9;
-  --shadow-sm: 0 1px 2px rgba(58, 36, 16, 0.05), 0 1px 3px rgba(58, 36, 16, 0.04);
-  --shadow-md: 0 4px 12px -2px rgba(58, 36, 16, 0.08), 0 2px 6px -2px rgba(58, 36, 16, 0.05);
-  --shadow-lg: 0 18px 40px -12px rgba(58, 36, 16, 0.22);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent);
+/* Explicit choice from the theme toggle always wins over the system. */
+:root.dark {
+  --background: #0e0c0a;
+  --foreground: #f2ece4;
+  --card: #171310;
+  --surface: #1f1a15;
+  --border: #2a241d;
+  --muted: #a39888;
+  --brand: #e2a566;
+  --brand-dark: #f3bf8a;
+  --brand-grad: linear-gradient(135deg, #c98a4d 0%, #a8682f 55%, #8a5222 100%);
+  --success: #4ade80;
+  --danger: #f87171;
+  --dot: rgba(255, 235, 210, 0.11);
+  --glow: color-mix(in srgb, var(--brand) 12%, transparent);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 18px -6px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 24px 52px -14px rgba(0, 0, 0, 0.75);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--brand) 32%, transparent);
+  color-scheme: dark;
 }
 
-:root.dark {
-  --background: #14100c;
-  --foreground: #f3ece3;
-  --brand: #d79a5e;
-  --brand-dark: #f0b579;
-  --card: #1e1711;
-  --border: #362a1e;
-  --muted: #a6947f;
-  color-scheme: dark;
-  --brand-soft: color-mix(in srgb, var(--brand) 14%, transparent);
-  --brand-grad: linear-gradient(135deg, #b9763a 0%, #9a5f2b 55%, #7e4d20 100%);
-  --surface: #2a2017;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 20px 44px -12px rgba(0, 0, 0, 0.7);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--brand) 30%, transparent);
+/* ---------------------------------------------------------------------
+   2. Page
+   --------------------------------------------------------------------- */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background:
-    radial-gradient(900px 420px at 12% -8%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%),
-    radial-gradient(700px 380px at 100% 0%, color-mix(in srgb, var(--brand) 5%, transparent), transparent 70%),
-    var(--background);
-  background-attachment: fixed;
+  background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  position: relative;
 }
 
 * {
   box-sizing: border-box;
 }
 
-/* Smooth, subtle color transitions when the theme toggle flips light/dark,
-   without animating every property (which can feel laggy on layout changes). */
-body,
-[class*="bg-"],
-[class*="border-"],
-[class*="text-"] {
-  transition-property: background-color, border-color, color;
-  transition-duration: 150ms;
-  transition-timing-function: ease;
+/* Background pattern — a dot grid that fades out away from the top, plus a
+   soft brand glow. Both are fixed, pointer-events:none and sit behind all
+   content (z-index:-1 inside the body's stacking context). */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+body::before {
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 25%, transparent 78%);
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 25%, transparent 78%);
 }
 
-.animate-fade-in {
-  animation: fade-in 180ms ease-out;
+body::after {
+  background:
+    radial-gradient(900px 380px at 15% -10%, var(--glow), transparent 70%),
+    radial-gradient(700px 320px at 100% -5%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 70%);
 }
 
-/* Thin, theme-aware scrollbars for the sidebar and any horizontally
-   scrolling strips (tables, tab bars) — falls back to the OS default where
-   unsupported. */
+::selection {
+  background: color-mix(in srgb, var(--brand) 28%, transparent);
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.015em;
+}
+
+/* Money & counts line up in columns. */
+td, th, [class*="font-semibold"], [class*="font-medium"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skip link for keyboard users. */
+.bh-skip {
+  position: fixed;
+  left: 1rem;
+  top: -4rem;
+  z-index: 100;
+  border-radius: 0.6rem;
+  background: var(--brand);
+  padding: 0.55rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #fff;
+  transition: top var(--dur-base) var(--ease-out);
+}
+
+.bh-skip:focus {
+  top: 1rem;
+}
+
+/* Thin, theme-aware scrollbars. */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
@@ -155,81 +214,128 @@ body,
   background: transparent;
 }
 
-/* Consistent, friendlier default focus ring across native form controls
-   that don't already set their own focus styling. */
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-button:focus-visible,
-a:focus-visible {
+/* Visible, consistent keyboard focus. */
+:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
-/* Zebra striping + row hover for plain tables that don't opt out. */
-table {
-  border-collapse: collapse;
+/* ---------------------------------------------------------------------
+   3. Motion
+   --------------------------------------------------------------------- */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-table tbody tr:hover {
-  background: color-mix(in srgb, var(--brand) 6%, transparent);
+@keyframes bh-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-/* Soft edge fade on horizontally scrollable tables/strips. The fade only
-   shows on the side that still has hidden content — it disappears at each
-   end of the scroll range — so a table that needs a sideways swipe reads as
-   "scrollable" instead of "cut off". Pure CSS: the two `local`-attached
-   layers ride along with the content and cover the fade once you reach an
-   edge, while the two `scroll`-attached layers stay pinned to the viewport. */
-.scroll-fade-x {
-  background:
-    linear-gradient(to right, var(--card) 30%, transparent),
-    linear-gradient(to left, var(--card) 30%, transparent) 100% 0,
-    linear-gradient(to right, rgba(0, 0, 0, 0.16), transparent),
-    linear-gradient(to left, rgba(0, 0, 0, 0.16), transparent) 100% 0;
-  background-repeat: no-repeat;
-  background-color: var(--card);
-  background-size: 24px 100%, 24px 100%, 10px 100%, 10px 100%;
-  background-attachment: local, local, scroll, scroll;
+@keyframes bh-pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes bh-sheet-in {
+  from { opacity: 0.6; transform: translateY(32px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
-/* =====================================================================
-   Premium polish layer
+@keyframes bh-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+/* Entrance animations are for things that appear in response to a click
+   (tab switch, filter change, dialogs) — never for the first paint, where
+   starting from opacity 0 would delay First/Largest Contentful Paint. */
+.animate-fade-in {
+  animation: fade-in var(--dur-base) var(--ease-out) backwards;
+}
+
+/* Cascading entrance for grids and lists: add .bh-stagger to the parent. */
+.bh-stagger > * {
+  animation: fade-in var(--dur-slow) var(--ease-out) backwards;
+}
+.bh-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.bh-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.bh-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.bh-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.bh-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.bh-stagger > *:nth-child(6) { animation-delay: 200ms; }
+.bh-stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+/* Every modal in the app is a `fixed inset-0` overlay with the dialog as
+   its first child — give them all the same fade + pop (sheet on phones). */
+[class*="fixed"][class*="inset-0"][class*="bg-black"] {
+  animation: bh-overlay-in var(--dur-base) ease-out backwards;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+[class*="fixed"][class*="inset-0"][class*="bg-black"] > [class*="rounded"] {
+  animation: bh-pop-in var(--dur-base) var(--ease-out) backwards;
+}
+
+@media (max-width: 639px) {
+  [class*="fixed"][class*="inset-0"][class*="items-end"] > [class*="rounded-t"] {
+    animation: bh-sheet-in 280ms var(--ease-out) backwards;
+  }
+}
+
+/* Short colour fade on interactive elements only. */
+a,
+button,
+input,
+select,
+textarea,
+summary,
+[role="button"] {
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform, filter;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+/* The theme toggle adds this class for a moment so the whole page
+   cross-fades between light and dark, without paying for it the rest of
+   the time. */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: background-color 260ms ease, border-color 260ms ease, color 260ms ease, fill 260ms ease, box-shadow 260ms ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   4. Controls
    Plain (unlayered) rules so they win over Tailwind utilities — every tab
    gets the same refined inputs, buttons, cards and tables without each
    component restating the styling. Selectors key off the utility classes
    the components already use, so layout/sizing classes keep working.
-   ===================================================================== */
-
-body {
-  font-feature-settings: "cv11", "ss01";
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-h1, h2, h3 {
-  letter-spacing: -0.012em;
-}
-
-::selection {
-  background: color-mix(in srgb, var(--brand) 28%, transparent);
-}
-
-/* Money & counts line up in columns. */
-td, th, [class*="font-semibold"], [class*="font-medium"] {
-  font-variant-numeric: tabular-nums;
-}
+   --------------------------------------------------------------------- */
 
 /* ---- Inputs ---- */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
 select,
 textarea {
-  border-color: color-mix(in srgb, var(--border) 85%, var(--foreground) 6%);
-  background-color: color-mix(in srgb, var(--card) 70%, var(--background));
-  border-radius: 0.7rem;
-  box-shadow: inset 0 1px 1px rgba(58, 36, 16, 0.03);
-  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  border-color: color-mix(in srgb, var(--border) 85%, var(--foreground) 8%);
+  background-color: color-mix(in srgb, var(--card) 80%, var(--background));
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 1px 1px rgba(40, 24, 10, 0.03);
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):hover,
@@ -264,6 +370,17 @@ textarea:disabled {
   opacity: 0.7;
 }
 
+/* Phones: 16px text stops iOS zooming into focused fields, and taller
+   controls are easier to hit. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 2.75rem;
+  }
+}
+
 /* ---- Primary buttons: anything filled with the brand colour ---- */
 button[class*="bg-[var(--brand)] "],
 a[class*="bg-[var(--brand)] "] {
@@ -271,7 +388,6 @@ a[class*="bg-[var(--brand)] "] {
   background-color: transparent;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 6px 14px -6px color-mix(in srgb, var(--brand) 70%, transparent);
   border: 1px solid color-mix(in srgb, #000 12%, transparent);
-  transition: transform 120ms ease, box-shadow 160ms ease, filter 160ms ease, opacity 160ms ease;
 }
 
 button[class*="bg-[var(--brand)] "]:hover:not(:disabled),
@@ -291,9 +407,8 @@ button:disabled {
 /* ---- Secondary / outline buttons ---- */
 button[class*="border-[var(--border)]"][class*="hover:border-[var(--brand)]"],
 a[class*="border-[var(--border)]"][class*="hover:border-[var(--brand)]"] {
-  background-color: color-mix(in srgb, var(--card) 80%, transparent);
+  background-color: color-mix(in srgb, var(--card) 85%, transparent);
   box-shadow: var(--shadow-sm);
-  transition: border-color 140ms ease, color 140ms ease, box-shadow 160ms ease, transform 120ms ease;
 }
 
 button[class*="border-[var(--border)]"][class*="hover:border-[var(--brand)]"]:hover,
@@ -302,42 +417,53 @@ a[class*="border-[var(--border)]"][class*="hover:border-[var(--brand)]"]:hover {
   background-color: var(--brand-soft);
 }
 
+button[class*="border-[var(--border)]"][class*="hover:border-[var(--brand)]"]:active,
+a[class*="border-[var(--border)]"][class*="hover:border-[var(--brand)]"]:active {
+  transform: scale(0.98);
+}
+
 /* ---- Cards ---- */
 [class*="rounded-xl"][class*="border-[var(--border)]"][class*="bg-[var(--card)]"],
 [class*="rounded-2xl"][class*="border-[var(--border)]"][class*="bg-[var(--card)]"] {
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-sm);
 }
 
 [class*="rounded-xl"][class*="border-[var(--border)]"][class*="bg-[var(--background)]"],
 [class*="rounded-lg"][class*="border-[var(--border)]"][class*="bg-[var(--background)]"] {
   border-radius: 0.8rem;
+  background-color: color-mix(in srgb, var(--surface) 70%, var(--background));
 }
 
 /* Clickable cards lift on hover. */
-button[class*="rounded-xl"][class*="bg-[var(--card)]"][class*="hover:border-[var(--brand)]"],
-a[class*="rounded-xl"][class*="bg-[var(--card)]"][class*="hover:border-[var(--brand)]"] {
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 140ms ease;
-}
-
 button[class*="rounded-xl"][class*="bg-[var(--card)]"][class*="hover:border-[var(--brand)]"]:hover,
 a[class*="rounded-xl"][class*="bg-[var(--card)]"][class*="hover:border-[var(--brand)]"]:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
 }
 
-/* Modal backdrops: soft blur. */
-[class*="fixed"][class*="inset-0"][class*="bg-black/40"] {
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+/* Grid children default to min-width:auto, so a wide table inside a
+   `1fr` column pushed its card past the page edge. Let them shrink. */
+[class*="grid-cols-["] > *,
+[class*="lg:grid-cols-["] > *,
+[class*="md:grid-cols-["] > *,
+[class*="xl:grid-cols-["] > * {
+  min-width: 0;
 }
 
 /* ---- Tables ---- */
+table {
+  border-collapse: collapse;
+}
+
 table thead tr {
   background: color-mix(in srgb, var(--brand) 5%, transparent);
+  border-bottom-color: transparent !important;
 }
 
 table thead th {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -358,11 +484,6 @@ table thead th:last-child {
   border-bottom-right-radius: 0.6rem;
 }
 
-table thead th {
-  padding-top: 0.55rem;
-  padding-bottom: 0.55rem;
-}
-
 table tbody td:first-child {
   padding-left: 0.5rem;
 }
@@ -375,131 +496,23 @@ table tbody tr {
   transition: background-color 120ms ease;
 }
 
-table thead tr {
-  border-bottom-color: transparent !important;
+table tbody tr:hover {
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
 }
 
-/* ---- Shared building blocks used by the redesigned pages ---- */
-.bh-eyebrow {
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.bh-page-title {
-  font-size: 1.35rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.bh-panel {
-  border: 1px solid var(--border);
-  background: var(--card);
-  border-radius: 1rem;
-  box-shadow: var(--shadow-sm);
-}
-
-.bh-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.1rem;
-  color: #fff;
+/* Soft edge fade on horizontally scrollable tables/strips. The fade only
+   shows on the side that still has hidden content, so a table that needs
+   a sideways swipe reads as "scrollable" instead of "cut off". */
+.scroll-fade-x {
   background:
-    radial-gradient(520px 220px at 90% -20%, rgba(255, 214, 160, 0.28), transparent 70%),
-    radial-gradient(380px 200px at 0% 120%, rgba(255, 190, 120, 0.16), transparent 70%),
-    linear-gradient(135deg, #5a3513 0%, #3f2409 60%, #2b1706 100%);
-  box-shadow: var(--shadow-lg);
-}
-
-.bh-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: 18px 18px;
-  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.7), transparent 70%);
-  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.7), transparent 70%);
-  pointer-events: none;
-}
-
-.bh-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  padding: 0.2rem 0.65rem;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.bh-skeleton {
-  border-radius: 0.5rem;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--foreground) 6%, transparent) 25%, color-mix(in srgb, var(--foreground) 12%, transparent) 37%, color-mix(in srgb, var(--foreground) 6%, transparent) 63%);
-  background-size: 400% 100%;
-  animation: bh-shimmer 1.4s ease infinite;
-}
-
-@keyframes bh-shimmer {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0 50%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* Empty states */
-.bh-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0.25rem 0;
-  padding: 1.75rem 1rem;
-  border: 1px dashed color-mix(in srgb, var(--brand) 28%, var(--border));
-  border-radius: 0.9rem;
-  background: color-mix(in srgb, var(--brand) 4%, transparent);
-  color: var(--muted);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-.bh-empty::before {
-  content: "";
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 999px;
-  background: var(--brand-soft);
-  -webkit-mask: none;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a7563' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8h11v5a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V8Z'/%3E%3Cpath d='M16 9h1.5a2.5 2.5 0 0 1 0 5H16'/%3E%3Cpath d='M8 3v2M11 3v2'/%3E%3C/svg%3E"),
-    linear-gradient(var(--brand-soft), var(--brand-soft));
-  background-size: 60%, 100%;
+    linear-gradient(to right, var(--card) 30%, transparent),
+    linear-gradient(to left, var(--card) 30%, transparent) 100% 0,
+    linear-gradient(to right, rgba(0, 0, 0, 0.16), transparent),
+    linear-gradient(to left, rgba(0, 0, 0, 0.16), transparent) 100% 0;
   background-repeat: no-repeat;
-  background-position: center;
-}
-
-.bh-empty-lg {
-  padding: 3rem 1rem;
-}
-
-/* Grid children default to min-width:auto, so a wide table inside a
-   `1fr` column pushed its card past the page edge. Let them shrink. */
-[class*="grid-cols-["] > *,
-[class*="lg:grid-cols-["] > *,
-[class*="md:grid-cols-["] > *,
-[class*="xl:grid-cols-["] > * {
-  min-width: 0;
+  background-color: var(--card);
+  background-size: 24px 100%, 24px 100%, 10px 100%, 10px 100%;
+  background-attachment: local, local, scroll, scroll;
 }
 
 /* Card section headings inside tabs */
@@ -531,10 +544,165 @@ input[type="file"]::file-selector-button {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--brand-dark);
-  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 input[type="file"]::file-selector-button:hover {
   background: color-mix(in srgb, var(--brand) 20%, transparent);
   border-color: var(--brand);
+}
+
+/* ---------------------------------------------------------------------
+   5. Building blocks
+   --------------------------------------------------------------------- */
+.bh-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.bh-page-title {
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.022em;
+  line-height: 1.2;
+}
+
+.bh-panel {
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Frosted bar (sticky headers, bottom nav). */
+.bh-glass {
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  backdrop-filter: saturate(1.6) blur(14px);
+}
+
+/* Brand block: used for the login side panel only now. */
+.bh-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  color: #fff;
+  background:
+    radial-gradient(520px 220px at 90% -20%, rgba(255, 214, 160, 0.28), transparent 70%),
+    radial-gradient(380px 200px at 0% 120%, rgba(255, 190, 120, 0.16), transparent 70%),
+    linear-gradient(135deg, #5a3513 0%, #3f2409 60%, #2b1706 100%);
+  box-shadow: var(--shadow-lg);
+}
+
+.bh-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 18px 18px;
+  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.7), transparent 70%);
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.7), transparent 70%);
+  pointer-events: none;
+}
+
+.bh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.bh-skeleton {
+  border-radius: 0.5rem;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--foreground) 6%, transparent) 25%,
+    color-mix(in srgb, var(--foreground) 12%, transparent) 37%,
+    color-mix(in srgb, var(--foreground) 6%, transparent) 63%
+  );
+  background-size: 400% 100%;
+  animation: bh-shimmer 1.4s ease infinite;
+}
+
+/* Empty states */
+.bh-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+  padding: 1.75rem 1rem;
+  border: 1px dashed color-mix(in srgb, var(--brand) 28%, var(--border));
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--brand) 4%, transparent);
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.bh-empty::before {
+  content: "";
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a7563' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8h11v5a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V8Z'/%3E%3Cpath d='M16 9h1.5a2.5 2.5 0 0 1 0 5H16'/%3E%3Cpath d='M8 3v2M11 3v2'/%3E%3C/svg%3E"),
+    linear-gradient(var(--brand-soft), var(--brand-soft));
+  background-size: 60%, 100%;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.bh-empty-lg {
+  padding: 3rem 1rem;
+}
+
+/* Stat tiles (dashboard summary, public totals) */
+.bh-stat {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast) ease;
+}
+
+.bh-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--border));
+}
+
+.bh-stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--stat-accent, var(--brand));
+  opacity: 0.85;
+}
+
+/* Keyboard hint pill (⌘K etc.) */
+.bh-kbd {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 0.4rem;
+  background: var(--surface);
+  padding: 0.05rem 0.4rem;
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
 }
