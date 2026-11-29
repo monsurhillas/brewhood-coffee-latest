@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatMoney, formatDate, balanceClass, amountClass } from "@/lib/format";
 import { drinkTagStyle, type DrinkSlice } from "@/lib/coffeeStats";
 import ThemeToggle from "@/components/ThemeToggle";
+import Logo from "@/components/Logo";
 import { BKASH_NUMBER, paymentReference } from "@/components/ledger/ScanToPayModal";
 import CoffeeMug from "@/components/ledger/CoffeeMug";
 
@@ -76,38 +77,29 @@ export default function EmployeeSharePage({ employeeId }: { employeeId: string }
   const recentTransactions = data ? data.transactions.filter((t) => t.counted).slice(0, 10) : [];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--background)]">
-      <header className="relative overflow-hidden bg-[var(--brand-dark)]">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.14]"
-          style={{
-            backgroundImage: "radial-gradient(circle at 1px 1px, #ffffff 1.4px, transparent 0)",
-            backgroundSize: "26px 26px",
-          }}
-        />
-        <div className="relative mx-auto flex max-w-2xl items-center justify-between gap-4 px-6 py-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-lg backdrop-blur">
-              ☕
-            </div>
+    <div className="flex min-h-screen flex-col">
+      <header className="bh-glass sticky top-0 z-30 border-b border-[var(--border)]">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <Link href="/" className="flex items-center gap-3" aria-label="BrewHood Coffee directory">
+            <Logo size={36} />
             <div>
-              <h1 className="text-lg font-semibold tracking-tight text-white">BrewHood Coffee</h1>
-              <p className="text-xs text-white/70">Your personal ledger</p>
+              <p className="whitespace-nowrap text-[15px] font-semibold leading-tight tracking-tight">BrewHood Coffee</p>
+              <p className="bh-eyebrow">Your personal ledger</p>
             </div>
-          </div>
-          <div className="flex items-center gap-2 rounded-full bg-black/15 p-1 pl-3">
+          </Link>
+          <div className="flex items-center gap-2">
             <ThemeToggle />
             <Link
               href="/"
-              className="rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-[var(--brand-dark)] transition hover:bg-white"
+              className="flex h-9 items-center whitespace-nowrap rounded-lg border border-[var(--border)] px-3.5 text-sm font-medium hover:border-[var(--brand)] hover:text-[var(--brand)]"
             >
-              Full Directory
+              Full directory
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-6">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 outline-none sm:px-6">
         {error && (
           <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 text-center">
             <p className="text-sm text-red-500">{error}</p>
@@ -115,7 +107,10 @@ export default function EmployeeSharePage({ employeeId }: { employeeId: string }
         )}
 
         {!data && !error && (
-          <p className="bh-empty bh-empty-lg">Loading your ledger…</p>
+          <div className="space-y-4" aria-busy="true" aria-label="Loading your ledger">
+            <div className="bh-skeleton h-56 w-full !rounded-2xl" />
+            <div className="bh-skeleton h-72 w-full !rounded-2xl" />
+          </div>
         )}
 
         {data && (

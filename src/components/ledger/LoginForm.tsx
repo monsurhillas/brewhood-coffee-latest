@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 
 const ERROR_MESSAGES: Record<string, string> = {
   NotAuthorized:
@@ -53,16 +54,14 @@ export default function LoginForm() {
 
   return (
     <div className="w-full max-w-sm rounded-3xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-[var(--shadow-lg)]">
-      <div className="mb-6 text-center">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[image:var(--brand-grad)] text-2xl text-white shadow-lg">
-          ☕
-        </div>
+      <div className="mb-6 flex flex-col items-center text-center">
+        <Logo size={56} className="mb-4 shadow-lg" />
         <h1 className="text-xl font-semibold tracking-tight">Welcome back</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">Sign in to manage BrewHood Coffee</p>
       </div>
 
       {oauthError && (
-        <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-center text-xs text-red-500">
+        <p role="alert" className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-center text-xs text-red-600 dark:text-red-400">
           {ERROR_MESSAGES[oauthError] ?? "Sign-in failed. Please try again."}
         </p>
       )}
@@ -109,6 +108,7 @@ export default function LoginForm() {
             <input
               required
               autoFocus
+              autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 outline-none focus:border-[var(--brand)]"
@@ -119,18 +119,19 @@ export default function LoginForm() {
             <input
               required
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 outline-none focus:border-[var(--brand)]"
             />
           </label>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-60"
+            className="mt-2 h-11 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white disabled:opacity-60"
           >
             {loading ? "Signing in…" : "Sign In"}
           </button>
