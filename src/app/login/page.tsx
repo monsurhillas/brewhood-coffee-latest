@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import LoginForm from "@/components/ledger/LoginForm";
 import ThemeToggle from "@/components/ThemeToggle";
+import Logo from "@/components/Logo";
 
 export default function LoginPage() {
   return (
-    <div className="relative grid min-h-screen flex-1 lg:grid-cols-[1.1fr_1fr]">
+    <main id="main" className="relative grid min-h-screen flex-1 lg:grid-cols-[1.1fr_1fr]">
       <aside className="bh-hero relative hidden !rounded-none lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 text-xl backdrop-blur">☕</div>
+          <Logo size={44} className="!bg-white/15 backdrop-blur" />
           <div>
             <p className="text-lg font-semibold tracking-tight">BrewHood Coffee</p>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-200/80">Manager Dashboard</p>
@@ -36,6 +37,6 @@ export default function LoginPage() {
           <LoginForm />
         </Suspense>
       </div>
-    </div>
+    </main>
   );
 }
