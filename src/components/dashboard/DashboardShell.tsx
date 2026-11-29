@@ -1,47 +1,74 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import AddEmployeeModal from "@/components/dashboard/AddEmployeeModal";
-import SaleEntryTab from "@/components/dashboard/tabs/SaleEntryTab";
-import CollectionEntryTab from "@/components/dashboard/tabs/CollectionEntryTab";
-import ManagerCostTab from "@/components/dashboard/tabs/ManagerCostTab";
-import AnalyticsTab from "@/components/dashboard/tabs/AnalyticsTab";
-import ReportsTab from "@/components/dashboard/tabs/ReportsTab";
-import SkusTab from "@/components/dashboard/tabs/SkusTab";
-import BulkUploadTab from "@/components/dashboard/tabs/BulkUploadTab";
-import InvoiceTab from "@/components/dashboard/tabs/InvoiceTab";
-import EmployeeLedgerTab from "@/components/dashboard/tabs/EmployeeLedgerTab";
-import TempSalesTab from "@/components/dashboard/tabs/TempSalesTab";
-import SalaryTab from "@/components/dashboard/tabs/SalaryTab";
-import AdminTab from "@/components/dashboard/tabs/AdminTab";
+import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
+import CommandPalette, { type PaletteItem } from "@/components/dashboard/CommandPalette";
+import TabSkeleton from "@/components/dashboard/TabSkeleton";
+import TabErrorBoundary from "@/components/dashboard/TabErrorBoundary";
+import { GROUP_ORDER, TABS, type TabKey } from "@/components/dashboard/tabsConfig";
+import {
+  AdvanceIcon,
+  DownloadIcon,
+  DueIcon,
+  ExternalIcon,
+  GridIcon,
+  LogoutIcon,
+  MenuIcon,
+  PeopleIcon,
+  PlusIcon,
+  SearchIcon,
+  TabIcon,
+  XIcon,
+} from "@/components/dashboard/icons";
 import { formatMoney } from "@/lib/format";
 
-const TABS = [
-  { key: "sale", label: "Sale Entry", short: "Sale", group: "Daily entry", desc: "Book a sale against an employee's account." },
-  { key: "collection", label: "Collection Entry", short: "Collection", group: "Daily entry", desc: "Record cash, bKash or bank payments received." },
-  { key: "temp_sales", label: "Temp Sales", short: "Temp Sales", group: "Daily entry", desc: "Sell to people without a profile and collect their dues later." },
-  { key: "cost", label: "Manager Cost", short: "Cost", group: "Daily entry", desc: "Log the day's running costs and expenses." },
-  { key: "bulk", label: "Bulk Upload", short: "Bulk Upload", group: "Daily entry", desc: "Import many sales or collections from a spreadsheet at once." },
-  { key: "invoices", label: "Invoices", short: "Invoices", group: "Records", desc: "Generate and share invoices for your customers." },
-  { key: "ledger", label: "Employee Ledger", short: "Ledger", group: "Records", desc: "Every sale and collection, employee by employee." },
-  { key: "skus", label: "SKUs", short: "SKUs", group: "Records", desc: "Manage your menu items and prices." },
-  { key: "salary", label: "Salary", short: "Salary", group: "Records", desc: "Run payroll and track settlements." },
-  { key: "analytics", label: "Analytics", short: "Analytics", group: "Insights", desc: "Revenue, products and trends at a glance." },
-  { key: "reports", label: "Day-wise Reports", short: "Reports", group: "Insights", desc: "A day-by-day view of everything that happened." },
-  { key: "download", label: "Download Reports", short: "Downloads", group: "Insights", desc: "Export clean CSV files for any period." },
-  // Not in adminUsers.TAB_KEYS on purpose — it's never one of the tabs a
-  // super admin can hand out. Only isSuperAdmin below decides whether this
-  // shows up at all.
-  { key: "admin", label: "Admin", short: "Admin", group: "Settings", desc: "Control who on your team can see and do what." },
-] as const;
+/* Every tab is its own chunk. The dashboard used to ship all twelve tabs
+   (plus the charting library behind Analytics) in the first download; now
+   the browser only fetches the tab being shown, and the rest are warmed up
+   on hover/idle so switching still feels instant. */
+const loading = () => <TabSkeleton />;
+const SaleEntryTab = dynamic(() => import("@/components/dashboard/tabs/SaleEntryTab"), { loading });
+const CollectionEntryTab = dynamic(() => import("@/components/dashboard/tabs/CollectionEntryTab"), { loading });
+const TempSalesTab = dynamic(() => import("@/components/dashboard/tabs/TempSalesTab"), { loading });
+const ManagerCostTab = dynamic(() => import("@/components/dashboard/tabs/ManagerCostTab"), { loading });
+const BulkUploadTab = dynamic(() => import("@/components/dashboard/tabs/BulkUploadTab"), { loading });
+const InvoiceTab = dynamic(() => import("@/components/dashboard/tabs/InvoiceTab"), { loading });
+const EmployeeLedgerTab = dynamic(() => import("@/components/dashboard/tabs/EmployeeLedgerTab"), { loading });
+const SkusTab = dynamic(() => import("@/components/dashboard/tabs/SkusTab"), { loading });
+const SalaryTab = dynamic(() => import("@/components/dashboard/tabs/SalaryTab"), { loading });
+const AnalyticsTab = dynamic(() => import("@/components/dashboard/tabs/AnalyticsTab"), { loading });
+const ReportsTab = dynamic(() => import("@/components/dashboard/tabs/ReportsTab"), { loading });
+const DownloadsTab = dynamic(() => import("@/components/dashboard/tabs/DownloadsTab"), { loading });
+const AdminTab = dynamic(() => import("@/components/dashboard/tabs/AdminTab"), { loading });
+const AddEmployeeModal = dynamic(() => import("@/components/dashboard/AddEmployeeModal"), { ssr: false });
 
-const GROUP_ORDER = ["Daily entry", "Records", "Insights", "Settings"] as const;
+const PRELOAD: Record<TabKey, () => Promise<unknown>> = {
+  sale: () => import("@/components/dashboard/tabs/SaleEntryTab"),
+  collection: () => import("@/components/dashboard/tabs/CollectionEntryTab"),
+  temp_sales: () => import("@/components/dashboard/tabs/TempSalesTab"),
+  cost: () => import("@/components/dashboard/tabs/ManagerCostTab"),
+  bulk: () => import("@/components/dashboard/tabs/BulkUploadTab"),
+  invoices: () => import("@/components/dashboard/tabs/InvoiceTab"),
+  ledger: () => import("@/components/dashboard/tabs/EmployeeLedgerTab"),
+  skus: () => import("@/components/dashboard/tabs/SkusTab"),
+  salary: () => import("@/components/dashboard/tabs/SalaryTab"),
+  analytics: () => import("@/components/dashboard/tabs/AnalyticsTab"),
+  reports: () => import("@/components/dashboard/tabs/ReportsTab"),
+  download: () => import("@/components/dashboard/tabs/DownloadsTab"),
+  admin: () => import("@/components/dashboard/tabs/AdminTab"),
+};
 
-type TabKey = (typeof TABS)[number]["key"];
+// The tabs a manager uses all day get a slot in the phone's bottom bar.
+const BOTTOM_NAV_PRIORITY: TabKey[] = ["sale", "collection", "temp_sales", "cost"];
+// Warmed up shortly after first paint, once the browser is idle.
+const IDLE_PRELOAD: TabKey[] = ["collection", "temp_sales", "cost"];
+
+const TAB_COOKIE = "bh_tab";
 
 type Summary = {
   outstanding: number;
@@ -55,28 +82,95 @@ export default function DashboardShell({
   managerName,
   isSuperAdmin,
   allowedTabs,
+  initialTab,
 }: {
   managerName: string;
   isSuperAdmin: boolean;
   allowedTabs: string[];
+  initialTab?: string;
 }) {
-  const visibleTabs = TABS.filter((t) => {
-    if (t.key === "admin") return isSuperAdmin;
-    return isSuperAdmin || allowedTabs.includes(t.key);
-  });
+  const visibleTabs = useMemo(
+    () =>
+      TABS.filter((t) => {
+        if (t.key === "admin") return isSuperAdmin;
+        return isSuperAdmin || allowedTabs.includes(t.key);
+      }),
+    [isSuperAdmin, allowedTabs],
+  );
   const canExportReports = isSuperAdmin || allowedTabs.includes("reports") || allowedTabs.includes("download");
 
-  const [tab, setTab] = useState<TabKey>(visibleTabs[0]?.key ?? "sale");
+  const isVisibleKey = useCallback((key: string | null | undefined): key is TabKey => !!key && visibleTabs.some((t) => t.key === key), [visibleTabs]);
+
+  const [tab, setTab] = useState<TabKey>(() => (isVisibleKey(initialTab) ? initialTab : (visibleTabs[0]?.key ?? "sale")));
   const [addEmployeeOpen, setAddEmployeeOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Tab content only animates after the manager actually switches tabs.
+  const [switched, setSwitched] = useState(false);
 
   const bumpRefresh = () => setRefreshToken((v) => v + 1);
-  const selectTab = (key: TabKey) => {
-    setTab(key);
-    setSidebarOpen(false);
-  };
+
+  const selectTab = useCallback(
+    (key: TabKey) => {
+      setSidebarOpen(false);
+      setSwitched(true);
+      setTab((current) => {
+        if (current === key) return current;
+        window.scrollTo({ top: 0, behavior: "instant" });
+        return key;
+      });
+      try {
+        const secure = window.location.protocol === "https:" ? "; secure" : "";
+        document.cookie = `${TAB_COOKIE}=${key}; path=/dashboard; max-age=31536000; samesite=lax${secure}`;
+        // One history entry per tab, so the browser Back button walks back
+        // through tabs instead of dumping the manager out of the dashboard.
+        if (window.location.hash !== `#${key}`) window.history.pushState(null, "", `#${key}`);
+      } catch {
+        // storage/history unavailable — navigation still works in-memory
+      }
+    },
+    [],
+  );
+
+  const preload = useCallback((key: TabKey) => {
+    PRELOAD[key]?.().catch(() => {});
+  }, []);
+
+  // Deep links (#salary) and the Back/Forward buttons.
+  useEffect(() => {
+    const fromHash = () => {
+      const key = window.location.hash.replace(/^#/, "");
+      if (isVisibleKey(key)) setTab(key);
+    };
+    const onNav = () => {
+      setSwitched(true);
+      fromHash();
+    };
+    fromHash();
+    window.addEventListener("hashchange", onNav);
+    window.addEventListener("popstate", onNav);
+    return () => {
+      window.removeEventListener("hashchange", onNav);
+      window.removeEventListener("popstate", onNav);
+    };
+  }, [isVisibleKey]);
+
+  // Warm up the likeliest next tabs when the browser has nothing better to do.
+  useEffect(() => {
+    // Respect data-saver mode and very slow connections: skip the warm-up.
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g") return;
+    const run = () => IDLE_PRELOAD.filter(isVisibleKey).forEach(preload);
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(run, { timeout: 4000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(run, 2000);
+    return () => window.clearTimeout(id);
+  }, [isVisibleKey, preload]);
 
   // Auto-logout: sessions have a fixed lifetime (see src/lib/sessionPolicy.ts)
   // regardless of activity, enforced server-side in src/lib/auth.ts and
@@ -107,15 +201,32 @@ export default function DashboardShell({
     };
   }, [refreshToken]);
 
-  // Lock body scroll while the mobile nav drawer is open.
+  // Lock body scroll while the mobile nav drawer is open; Esc closes it.
   useEffect(() => {
     if (!sidebarOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
     };
   }, [sidebarOpen]);
+
+  // Cmd/Ctrl + K opens the jump menu from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const initials =
     managerName
@@ -129,11 +240,57 @@ export default function DashboardShell({
 
   const activeTabMeta = visibleTabs.find((t) => t.key === tab);
 
+  const bottomTabs = useMemo(() => {
+    const preferred = BOTTOM_NAV_PRIORITY.map((k) => visibleTabs.find((t) => t.key === k)).filter((t): t is (typeof visibleTabs)[number] => !!t);
+    if (preferred.length >= 4) return preferred.slice(0, 4);
+    const rest = visibleTabs.filter((t) => !preferred.includes(t));
+    return [...preferred, ...rest].slice(0, 4);
+  }, [visibleTabs]);
+
+  const paletteItems: PaletteItem[] = useMemo(() => {
+    const go: PaletteItem[] = visibleTabs.map((t) => ({
+      id: `tab-${t.key}`,
+      label: t.label,
+      hint: t.desc,
+      group: t.group,
+      icon: <TabIcon tabKey={t.key} />,
+      run: () => selectTab(t.key),
+    }));
+    const actions: PaletteItem[] = [];
+    if (visibleTabs.length > 0) {
+      actions.push({ id: "act-add-employee", label: "Add employee", hint: "Create a new employee profile", group: "Actions", icon: <PlusIcon />, run: () => setAddEmployeeOpen(true) });
+    }
+    if (canExportReports) {
+      actions.push({ id: "act-export", label: "Export employees (CSV)", hint: "Download the current directory", group: "Actions", icon: <DownloadIcon />, run: () => { const a = document.createElement("a"); a.href = "/api/reports/export?type=employees"; a.click(); } });
+    }
+    actions.push({ id: "act-public", label: "View public ledger", hint: "What employees see", group: "Actions", icon: <ExternalIcon />, run: () => router.push("/") });
+    return [...go, ...actions];
+  }, [visibleTabs, canExportReports, selectTab, router]);
+
+  const renderTab = () => {
+    switch (tab) {
+      case "sale": return <SaleEntryTab onSaved={bumpRefresh} />;
+      case "collection": return <CollectionEntryTab onSaved={bumpRefresh} />;
+      case "temp_sales": return <TempSalesTab onSaved={bumpRefresh} />;
+      case "cost": return <ManagerCostTab onSaved={bumpRefresh} />;
+      case "bulk": return <BulkUploadTab onSaved={bumpRefresh} />;
+      case "invoices": return <InvoiceTab />;
+      case "ledger": return <EmployeeLedgerTab />;
+      case "analytics": return <AnalyticsTab key={refreshToken} />;
+      case "reports": return <ReportsTab />;
+      case "download": return <DownloadsTab />;
+      case "skus": return <SkusTab />;
+      case "salary": return <SalaryTab onSaved={bumpRefresh} />;
+      case "admin": return <AdminTab />;
+      default: return null;
+    }
+  };
+
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-[var(--background)]">
+    <div className="flex min-h-screen overflow-x-hidden">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] md:hidden"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
           onClick={() => setSidebarOpen(false)}
           aria-hidden
         />
@@ -143,14 +300,13 @@ export default function DashboardShell({
           stays put while the main column scrolls; on mobile it's the same
           fixed element sliding in/out as a drawer. */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--card)] transition-transform duration-200 ease-out md:z-30 md:translate-x-0 ${
+        aria-label="Sections"
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--card)] transition-transform duration-300 ease-[var(--ease-out)] md:z-30 md:w-64 md:translate-x-0 ${
           sidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center gap-3 border-b border-[var(--border)] px-5 py-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[image:var(--brand-grad)] text-lg text-white shadow-md">
-            ☕
-          </div>
+        <div className="flex items-center gap-3 px-4 py-4">
+          <Logo size={38} />
           <div className="min-w-0">
             <p className="truncate text-[15px] font-semibold leading-tight tracking-tight">BrewHood Coffee</p>
             <p className="bh-eyebrow mt-0.5">Manager Dashboard</p>
@@ -159,19 +315,36 @@ export default function DashboardShell({
             type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Close menu"
-            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-black/5 dark:hover:bg-white/5 md:hidden"
+            className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--brand-soft)] md:hidden"
           >
             <XIcon />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
+        <div className="px-3 pb-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSidebarOpen(false);
+              setPaletteOpen(true);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--muted)] hover:border-[var(--brand)]"
+          >
+            <SearchIcon />
+            <span className="flex-1 text-left">Jump to…</span>
+            <span className="hidden md:inline-flex">
+              <span className="bh-kbd">Ctrl K</span>
+            </span>
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Dashboard sections">
           {GROUP_ORDER.map((group) => {
             const items = visibleTabs.filter((t) => t.group === group);
             if (items.length === 0) return null;
             return (
               <div key={group} className="mb-4 last:mb-0">
-                <p className="bh-eyebrow mb-1.5 px-3">{group}</p>
+                <p className="bh-eyebrow mb-1 px-3">{group}</p>
                 <div className="space-y-0.5">
                   {items.map((t) => {
                     const active = tab === t.key;
@@ -179,20 +352,23 @@ export default function DashboardShell({
                       <button
                         key={t.key}
                         onClick={() => selectTab(t.key)}
+                        onMouseEnter={() => preload(t.key)}
+                        onFocus={() => preload(t.key)}
+                        onTouchStart={() => preload(t.key)}
                         aria-current={active ? "page" : undefined}
-                        className={`group relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition-all ${
+                        className={`group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${
                           active
-                            ? "bg-[var(--brand-soft)] text-[var(--brand-dark)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--brand)_22%,transparent)]"
-                            : "text-[var(--foreground)]/75 hover:bg-black/[0.04] hover:text-[var(--foreground)] dark:hover:bg-white/5"
+                            ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
+                            : "text-[var(--foreground)]/75 hover:bg-[var(--brand-soft)] hover:text-[var(--foreground)]"
                         }`}
                       >
                         <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-all ${
-                            active
-                              ? "bg-[image:var(--brand-grad)] text-white shadow-md"
-                              : "bg-black/[0.04] text-[var(--muted)] group-hover:text-[var(--brand)] dark:bg-white/5"
+                          className={`absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--brand)] transition-opacity ${
+                            active ? "opacity-100" : "opacity-0"
                           }`}
-                        >
+                          aria-hidden
+                        />
+                        <span className={active ? "text-[var(--brand)]" : "text-[var(--muted)] group-hover:text-[var(--brand)]"}>
                           <TabIcon tabKey={t.key} />
                         </span>
                         <span className="truncate">{t.label}</span>
@@ -205,15 +381,15 @@ export default function DashboardShell({
           })}
         </nav>
 
-        <div className="border-t border-[var(--border)] p-4">
+        <div className="border-t border-[var(--border)] p-3">
           <Link
             href="/"
-            className="mb-3 flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--muted)] hover:bg-black/5 hover:text-[var(--brand)] dark:hover:bg-white/5"
+            className="mb-2 flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]"
           >
             <ExternalIcon />
             View Public Ledger
           </Link>
-          <div className="flex items-center gap-3 rounded-xl bg-black/5 px-3 py-2.5 dark:bg-white/5">
+          <div className="flex items-center gap-3 rounded-xl bg-[var(--surface)] px-3 py-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[image:var(--brand-grad)] text-xs font-semibold text-white shadow-sm">
               {initials}
             </div>
@@ -226,7 +402,7 @@ export default function DashboardShell({
               onClick={() => signOut({ callbackUrl: "/" })}
               title="Log out"
               aria-label="Log out"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-black/10 hover:text-[var(--foreground)] dark:hover:bg-white/10"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--foreground)]"
             >
               <LogoutIcon />
             </button>
@@ -234,8 +410,8 @@ export default function DashboardShell({
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col md:ml-72">
-        <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--card)]/80 px-4 py-3 backdrop-blur-xl md:px-8">
+      <div className="flex min-w-0 flex-1 flex-col md:ml-64">
+        <header className="bh-glass sticky top-0 z-30 flex items-center gap-2 border-b border-[var(--border)] px-4 py-2.5 md:px-8">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
@@ -244,16 +420,32 @@ export default function DashboardShell({
           >
             <MenuIcon />
           </button>
-          <div className="mr-auto flex min-w-0 items-center gap-2 text-sm">
-            <span className="hidden text-[var(--muted)] sm:inline">{activeTabMeta?.group ?? "Dashboard"}</span>
-            <span className="hidden text-[var(--muted)]/60 sm:inline">/</span>
-            <h1 className="truncate text-base font-semibold md:text-[17px]">{activeTabMeta?.label ?? "Dashboard"}</h1>
+          <div className="mr-auto flex min-w-0 items-center gap-2 text-sm md:hidden">
+            <Logo size={26} />
+            <span className="truncate font-semibold">{activeTabMeta?.label ?? "Dashboard"}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="mr-auto hidden w-64 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--muted)] hover:border-[var(--brand)] md:flex"
+          >
+            <SearchIcon />
+            <span className="flex-1 whitespace-nowrap text-left">Search…</span>
+            <span className="bh-kbd">Ctrl K</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Search"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)] md:hidden"
+            >
+              <SearchIcon />
+            </button>
             {visibleTabs.length > 0 && (
               <button
                 onClick={() => setAddEmployeeOpen(true)}
-                className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                className="flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 text-xs font-medium hover:border-[var(--brand)] hover:text-[var(--brand)]"
               >
                 <PlusIcon />
                 <span className="hidden sm:inline">Add Employee</span>
@@ -262,92 +454,111 @@ export default function DashboardShell({
             {canExportReports && (
               <a
                 href="/api/reports/export?type=employees"
-                className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                className="hidden h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 text-xs font-medium hover:border-[var(--brand)] hover:text-[var(--brand)] sm:flex"
               >
                 <DownloadIcon />
-                <span className="hidden sm:inline">Export CSV</span>
+                <span className="hidden lg:inline">Export CSV</span>
               </a>
             )}
             <ThemeToggle />
           </div>
         </header>
 
-        <section className="px-4 pt-5 md:px-8">
-          <div className="bh-hero p-4 md:p-5">
-            <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6">
-              <div className="min-w-0 lg:w-64 lg:shrink-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-200/80">BrewHood Coffee</p>
-                <h2 className="mt-1 text-xl font-semibold tracking-tight md:text-2xl">
-                  Welcome back, {managerName.trim().split(/\s+/)[0] || "there"}
-                </h2>
-                <p className="mt-1 text-sm text-amber-50/70">
-                  Where your accounts stand today.
-                </p>
-              </div>
-              <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
-                <StatCard
-                  label="Total Outstanding"
-                  value={summary ? formatMoney(summary.outstanding) : null}
-                  sub={summary && summary.tempDue && summary.tempDue > 0 ? `incl. ${formatMoney(summary.tempDue)} temporary` : "owed by customers"}
-                  tone="danger"
-                  icon={<DueIcon />}
-                />
-                <StatCard
-                  label="Advance Balance"
-                  value={summary ? formatMoney(summary.advance) : null}
-                  sub="paid in advance"
-                  tone="success"
-                  icon={<AdvanceIcon />}
-                />
-                <StatCard
-                  label="Employees"
-                  value={summary ? String(summary.activeEmployeeCount) : null}
-                  sub={summary ? `active of ${summary.employeeCount} total` : undefined}
-                  tone="neutral"
-                  icon={<PeopleIcon />}
-                  className="col-span-2 sm:col-span-1"
-                />
-              </div>
-            </div>
+        <main id="main" tabIndex={-1} className="flex-1 px-4 pb-28 pt-5 outline-none md:px-8 md:pb-10 md:pt-7">
+          <div className="mb-5">
+            <p className="text-sm text-[var(--muted)]">
+              Welcome back, <span className="font-medium text-[var(--foreground)]">{managerName.trim().split(/\s+/)[0] || "there"}</span>
+            </p>
           </div>
-        </section>
 
-        <main className="flex-1 px-4 py-6 md:px-8">
+          <section aria-label="Account summary" className="mb-6 grid grid-cols-3 gap-2.5 sm:gap-4">
+            <StatCard
+              label="Outstanding"
+              shortLabel="Due"
+              value={summary ? formatMoney(summary.outstanding) : null}
+              sub={summary && summary.tempDue && summary.tempDue > 0 ? `incl. ${formatMoney(summary.tempDue)} temporary` : "owed by customers"}
+              accent="var(--danger)"
+              icon={<DueIcon />}
+            />
+            <StatCard
+              label="Advance"
+              value={summary ? formatMoney(summary.advance) : null}
+              sub="paid in advance"
+              accent="var(--success)"
+              icon={<AdvanceIcon />}
+            />
+            <StatCard
+              label="Employees"
+              value={summary ? String(summary.activeEmployeeCount) : null}
+              sub={summary ? `active of ${summary.employeeCount} total` : undefined}
+              accent="var(--brand)"
+              icon={<PeopleIcon />}
+            />
+          </section>
+
           {visibleTabs.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)] p-10 text-center">
               <p className="text-sm font-medium">You don&apos;t have access to any section yet</p>
               <p className="text-sm text-[var(--muted)]">Ask your admin to grant you a tab to get started.</p>
             </div>
           ) : (
-            <div key={tab} className="animate-fade-in overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-md)]">
-              <div className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--brand-soft)] px-4 py-3.5 md:px-6">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[image:var(--brand-grad)] text-white shadow-md">
+            <>
+              <div className="mb-4 flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                   <TabIcon tabKey={tab} />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="bh-page-title !text-[1.05rem] truncate">{activeTabMeta?.label}</h2>
-                  <p className="truncate text-xs text-[var(--muted)]">{activeTabMeta?.desc}</p>
+                  <p className="bh-eyebrow">{activeTabMeta?.group}</p>
+                  <h1 className="bh-page-title truncate">{activeTabMeta?.label}</h1>
+                  <p className="mt-0.5 text-sm text-[var(--muted)]">{activeTabMeta?.desc}</p>
                 </div>
               </div>
-              <div className="p-4 md:p-6">
-              {tab === "sale" && <SaleEntryTab onSaved={bumpRefresh} />}
-              {tab === "collection" && <CollectionEntryTab onSaved={bumpRefresh} />}
-              {tab === "temp_sales" && <TempSalesTab onSaved={bumpRefresh} />}
-              {tab === "cost" && <ManagerCostTab onSaved={bumpRefresh} />}
-              {tab === "bulk" && <BulkUploadTab onSaved={bumpRefresh} />}
-              {tab === "invoices" && <InvoiceTab />}
-              {tab === "ledger" && <EmployeeLedgerTab />}
-              {tab === "analytics" && <AnalyticsTab key={refreshToken} />}
-              {tab === "reports" && <ReportsTab />}
-              {tab === "download" && <DownloadReportsPanel />}
-              {tab === "skus" && <SkusTab />}
-              {tab === "salary" && <SalaryTab onSaved={bumpRefresh} />}
-              {tab === "admin" && <AdminTab />}
+              <div key={tab} className={`bh-panel p-4 md:p-6 ${switched ? "animate-fade-in" : ""}`}>
+                <TabErrorBoundary key={tab}>{renderTab()}</TabErrorBoundary>
               </div>
-            </div>
+            </>
           )}
         </main>
       </div>
+
+      {/* Phone navigation: the day's four main tabs under the thumb. */}
+      {visibleTabs.length > 0 && (
+        <nav
+          aria-label="Quick navigation"
+          className="bh-glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--border)] pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          {bottomTabs.map((t) => {
+            const active = tab === t.key;
+            return (
+              <button
+                key={t.key}
+                onClick={() => selectTab(t.key)}
+                onTouchStart={() => preload(t.key)}
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-col items-center gap-0.5 px-1 pb-2 pt-2.5 text-[11px] font-medium ${
+                  active ? "text-[var(--brand)]" : "text-[var(--muted)]"
+                }`}
+              >
+                <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-[var(--brand-soft)]" : ""}`}>
+                  <TabIcon tabKey={t.key} />
+                </span>
+                <span className="max-w-full truncate">{t.short}</span>
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="flex flex-col items-center gap-0.5 px-1 pb-2 pt-2.5 text-[11px] font-medium text-[var(--muted)]"
+          >
+            <span className="flex h-7 w-12 items-center justify-center rounded-full">
+              <GridIcon />
+            </span>
+            <span>More</span>
+          </button>
+        </nav>
+      )}
+
+      <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />
 
       {addEmployeeOpen && (
         <AddEmployeeModal onClose={() => setAddEmployeeOpen(false)} onImported={bumpRefresh} />
@@ -358,331 +569,39 @@ export default function DashboardShell({
 
 function StatCard({
   label,
+  shortLabel,
   value,
   sub,
-  tone,
+  accent,
   icon,
-  className = "",
 }: {
   label: string;
+  shortLabel?: string;
   value: string | null;
   sub?: string;
-  tone: "danger" | "success" | "neutral";
+  accent: string;
   icon: React.ReactNode;
-  className?: string;
 }) {
-  const iconTone =
-    tone === "danger"
-      ? "bg-rose-400/20 text-rose-200"
-      : tone === "success"
-        ? "bg-emerald-400/20 text-emerald-200"
-        : "bg-amber-300/20 text-amber-100";
   return (
-    <div className={`flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2.5 backdrop-blur-sm sm:px-4 sm:py-3 ${className}`}>
-      <div className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:flex ${iconTone}`}>{icon}</div>
-      <div className="min-w-0">
-        <p className="whitespace-nowrap text-[10.5px] font-semibold uppercase tracking-[0.1em] text-amber-100/70">{label}</p>
-        {value === null ? (
-          <div className="mt-1.5 h-6 w-24 animate-pulse rounded bg-white/15" />
-        ) : (
-          <p className="truncate text-lg font-semibold leading-tight tracking-tight text-white sm:text-xl">{value}</p>
-        )}
-        {sub && <p className="truncate text-[11px] text-amber-50/60">{sub}</p>}
+    <div className="bh-stat min-w-0 p-3 pt-4 sm:p-4 sm:pt-5" style={{ "--stat-accent": accent } as React.CSSProperties}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="bh-eyebrow truncate">
+          {shortLabel ? <span className="sm:hidden">{shortLabel}</span> : null}
+          <span className={shortLabel ? "hidden sm:inline" : ""}>{label}</span>
+        </p>
+        <span
+          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:flex"
+          style={{ background: `color-mix(in srgb, ${accent} 12%, transparent)`, color: accent }}
+        >
+          {icon}
+        </span>
       </div>
+      {value === null ? (
+        <div className="bh-skeleton mt-2 h-7 w-24 max-w-full" />
+      ) : (
+        <p className="mt-1 truncate text-base font-semibold leading-tight tracking-tight sm:mt-1.5 sm:text-2xl">{value}</p>
+      )}
+      {sub ? <p className="mt-0.5 hidden truncate text-xs text-[var(--muted)] sm:block">{sub}</p> : null}
     </div>
-  );
-}
-
-function DownloadReportsPanel() {
-  const types: { key: string; label: string; desc: string; dateScoped: boolean }[] = [
-    { key: "sales", label: "Sales Report", desc: "Every sale entry with employee, item, quantity, and total.", dateScoped: true },
-    { key: "collections", label: "Collections Report", desc: "Every collection and contra entry.", dateScoped: true },
-    { key: "sales_collections", label: "Combined Sales + Collections", desc: "Sales and collections merged into one chronological log — handy for reconciling a day in a single file.", dateScoped: true },
-    { key: "costs", label: "Manager Costs Report", desc: "All manager-logged cost entries.", dateScoped: true },
-    { key: "temp_sales", label: "Temp Sales Report", desc: "Sales, payments and adjustments for temporary customers (no profile), with the due after each entry.", dateScoped: true },
-    { key: "employees", label: "Employees Report", desc: "Employee directory with running balances.", dateScoped: false },
-  ];
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-
-  function reportHref(key: string, dateScoped: boolean) {
-    const params = new URLSearchParams({ type: key });
-    if (dateScoped && from) params.set("from", from);
-    if (dateScoped && to) params.set("to", to);
-    return `/api/reports/export?${params.toString()}`;
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--muted)]">From</label>
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--brand)]"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--muted)]">To</label>
-          <input
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm outline-none transition-colors focus:border-[var(--brand)]"
-          />
-        </div>
-        {(from || to) && (
-          <button
-            type="button"
-            onClick={() => {
-              setFrom("");
-              setTo("");
-            }}
-            className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm text-[var(--muted)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)]"
-          >
-            Clear range
-          </button>
-        )}
-        <p className="text-xs text-[var(--muted)]">Applies to Sales, Collections, and Manager Costs. Leave blank for everything.</p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {types.map((t) => (
-          <div
-            key={t.key}
-            className="group flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 transition-all hover:-translate-y-0.5 hover:border-[var(--brand)]/50 hover:shadow-md"
-          >
-            <h3 className="font-semibold">{t.label}</h3>
-            <p className="mb-4 mt-1 text-sm text-[var(--muted)]">{t.desc}</p>
-            {!t.dateScoped && (from || to) && (
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                This report is a live snapshot, not a dated log — the date range doesn&apos;t apply here.
-              </p>
-            )}
-            <a
-              href={reportHref(t.key, t.dateScoped)}
-              className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white"
-            >
-              <DownloadIcon />
-              Download CSV
-            </a>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ---------- Icons ----------
-   Small hand-drawn stroke icons (24x24 grid, currentColor) — no icon
-   library dependency, kept minimal on purpose. */
-
-function iconProps() {
-  return {
-    width: 18,
-    height: 18,
-    viewBox: "0 0 24 24",
-    fill: "none" as const,
-    stroke: "currentColor",
-    strokeWidth: 1.8,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-}
-
-function TabIcon({ tabKey }: { tabKey: TabKey }) {
-  const p = iconProps();
-  switch (tabKey) {
-    case "sale":
-      return (
-        <svg {...p}>
-          <circle cx="9" cy="20" r="1.3" />
-          <circle cx="17" cy="20" r="1.3" />
-          <path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 8H6" />
-        </svg>
-      );
-    case "collection":
-      return (
-        <svg {...p}>
-          <rect x="3" y="6" width="18" height="13" rx="2" />
-          <path d="M3 10h18" />
-          <circle cx="16" cy="14.5" r="1.4" />
-        </svg>
-      );
-    case "temp_sales":
-      return (
-        <svg {...p}>
-          <circle cx="12" cy="8" r="3.2" />
-          <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" strokeDasharray="2.2 2.2" />
-        </svg>
-      );
-    case "cost":
-      return (
-        <svg {...p}>
-          <path d="M6 3h12v16l-2-1.2L14 19l-2-1.2L10 19l-2-1.2L6 19V3Z" />
-          <path d="M9 8h6M9 12h6" />
-        </svg>
-      );
-    case "bulk":
-      return (
-        <svg {...p}>
-          <path d="M12 15V4M8 8l4-4 4 4" />
-          <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-        </svg>
-      );
-    case "invoices":
-      return (
-        <svg {...p}>
-          <path d="M7 3h7l4 4v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
-          <path d="M14 3v4h4" />
-          <path d="M9 13h6M9 17h6" />
-        </svg>
-      );
-    case "ledger":
-      return (
-        <svg {...p}>
-          <path d="M4 5c3-1.5 6-1.5 8 0v14c-2-1.5-5-1.5-8 0V5Z" />
-          <path d="M20 5c-3-1.5-6-1.5-8 0v14c2-1.5 5-1.5 8 0V5Z" />
-        </svg>
-      );
-    case "analytics":
-      return (
-        <svg {...p}>
-          <rect x="4" y="12" width="3.2" height="8" />
-          <rect x="10.4" y="7" width="3.2" height="13" />
-          <rect x="16.8" y="3" width="3.2" height="17" />
-        </svg>
-      );
-    case "reports":
-      return (
-        <svg {...p}>
-          <rect x="3" y="5" width="18" height="16" rx="2" />
-          <path d="M3 9h18M8 3v4M16 3v4" />
-        </svg>
-      );
-    case "download":
-      return (
-        <svg {...p}>
-          <path d="M12 4v11M8 11l4 4 4-4" />
-          <path d="M4 17v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-        </svg>
-      );
-    case "skus":
-      return (
-        <svg {...p}>
-          <path d="M21 8l-9-5-9 5 9 5 9-5Z" />
-          <path d="M3 8v8l9 5 9-5V8" />
-          <path d="M12 13v8" />
-        </svg>
-      );
-    case "salary":
-      return (
-        <svg {...p}>
-          <rect x="3" y="6" width="18" height="13" rx="2" />
-          <circle cx="12" cy="12.5" r="2.6" />
-          <path d="M3 10h2M19 10h2M3 15h2M19 15h2" />
-        </svg>
-      );
-    case "admin":
-      return (
-        <svg {...p}>
-          <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z" />
-          <path d="M9 12l2 2 4-4" />
-        </svg>
-      );
-    default:
-      return null;
-  }
-}
-
-function DueIcon() {
-  const p = iconProps();
-  return (
-    <svg {...p}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v6l4 2" />
-    </svg>
-  );
-}
-
-function AdvanceIcon() {
-  const p = iconProps();
-  return (
-    <svg {...p}>
-      <path d="M12 21c4.5-3 7-6.5 7-10a7 7 0 1 0-14 0c0 3.5 2.5 7 7 10Z" />
-      <circle cx="12" cy="11" r="2.4" />
-    </svg>
-  );
-}
-
-function PeopleIcon() {
-  const p = iconProps();
-  return (
-    <svg {...p}>
-      <circle cx="9" cy="8" r="3.2" />
-      <path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
-      <path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.8.7 3 2.3 3 5.2" />
-    </svg>
-  );
-}
-
-function PlusIcon() {
-  const p = iconProps();
-  return (
-    <svg {...p}>
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
-
-function DownloadIcon() {
-  const p = iconProps();
-  return (
-    <svg {...p}>
-      <path d="M12 4v11M8 11l4 4 4-4" />
-      <path d="M4 17v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-    </svg>
-  );
-}
-
-function MenuIcon() {
-  const p = iconProps();
-  return (
-    <svg {...p}>
-      <path d="M4 7h16M4 12h16M4 17h16" />
-    </svg>
-  );
-}
-
-function XIcon() {
-  const p = iconProps();
-  return (
-    <svg {...p}>
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
-  );
-}
-
-function ExternalIcon() {
-  const p = iconProps();
-  return (
-    <svg {...p}>
-      <path d="M14 4h6v6" />
-      <path d="M20 4l-9 9" />
-      <path d="M19 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
-    </svg>
-  );
-}
-
-function LogoutIcon() {
-  const p = iconProps();
-  return (
-    <svg {...p}>
-      <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3" />
-      <path d="M16 17l5-5-5-5" />
-      <path d="M21 12H9" />
-    </svg>
   );
 }
